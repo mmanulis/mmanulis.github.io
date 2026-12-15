@@ -24,6 +24,8 @@
       });
     }
 
+    if (!list.id.startsWith("publication-list-")) return;
+
     var content = list.parentElement;
     var more = content.querySelector(".more-publications");
     var hide = content.querySelector(".hide-publications");
@@ -171,17 +173,26 @@
     var talksContent = talkList.closest(".content");
     var moreTalks = talksContent && talksContent.querySelector(".more-talks");
     var hideTalks = talksContent && talksContent.querySelector(".hide-talks");
-    var initialVisibleTalks = 5;
+    var visibleTalks = initialListSize;
+    var talkBatchSize = 10;
+
+    function showTalks() {
+      talkEntries.forEach(function (entry, index) {
+        entry.classList.toggle("talk-hidden", index >= visibleTalks);
+      });
+      if (moreTalks) moreTalks.hidden = visibleTalks >= talkEntries.length;
+      if (hideTalks) hideTalks.hidden = visibleTalks <= initialListSize;
+    }
+
+    showTalks();
     if (moreTalks && hideTalks) {
       moreTalks.addEventListener("click", function () {
-        talkEntries.forEach(function (entry) { entry.classList.remove("talk-hidden"); });
-        hideTalks.hidden = false;
-        moreTalks.hidden = true;
+        visibleTalks = Math.min(visibleTalks + talkBatchSize, talkEntries.length);
+        showTalks();
       });
       hideTalks.addEventListener("click", function () {
-        talkEntries.forEach(function (entry, index) { entry.classList.toggle("talk-hidden", index >= initialVisibleTalks); });
-        moreTalks.hidden = false;
-        hideTalks.hidden = true;
+        visibleTalks = initialListSize;
+        showTalks();
         var heading = document.getElementById("Talks");
         if (heading) heading.scrollIntoView({ behavior: "smooth", block: "start" });
       });
