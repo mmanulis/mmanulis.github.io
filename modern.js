@@ -3,10 +3,13 @@
 
   document.documentElement.classList.add("js");
 
+  var initialListSize = 5;
+
   document.querySelectorAll("[data-entry-list]").forEach(function (heading) {
     var list = document.getElementById(heading.getAttribute("data-entry-list"));
     if (!list) return;
-    var count = list.querySelectorAll(":scope > li").length;
+    var entries = list.querySelectorAll(":scope > li");
+    var count = entries.length;
     var label = count + (count === 1 ? " entry" : " entries");
     var counter = document.createElement("sup");
     counter.className = "publication-section-count";
@@ -14,6 +17,47 @@
     counter.title = label;
     counter.textContent = String(count);
     heading.append(" ", counter);
+
+    if (list.matches("ol[reversed]")) {
+      entries.forEach(function (entry, index) {
+        entry.value = count - index;
+      });
+    }
+
+    var content = list.parentElement;
+    var more = content.querySelector(".more-publications");
+    var hide = content.querySelector(".hide-publications");
+    if (count > initialListSize && !more && !hide) {
+      var controls = document.createElement("div");
+      controls.className = "publication-section-controls";
+      more = document.createElement("button");
+      more.className = "more-publications";
+      more.textContent = "More...";
+      hide = document.createElement("button");
+      hide.className = "hide-publications";
+      hide.textContent = "Hide";
+      [more, hide].forEach(function (button) {
+        button.type = "button";
+        button.setAttribute("aria-controls", list.id);
+        controls.append(button);
+      });
+      list.after(controls);
+    }
+
+    function showPublications(expanded) {
+      entries.forEach(function (entry, index) {
+        entry.classList.toggle("publication-collapsed", !expanded && index >= initialListSize);
+      });
+      if (more) more.hidden = expanded || count <= initialListSize;
+      if (hide) hide.hidden = !expanded;
+    }
+
+    showPublications(false);
+    if (more) more.addEventListener("click", function () { showPublications(true); });
+    if (hide) hide.addEventListener("click", function () {
+      showPublications(false);
+      heading.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
   });
 
   var menuButton = document.querySelector("#Menu .menu-toggle");
@@ -76,46 +120,28 @@
     var newsRows = Array.prototype.slice.call(newsPanel.querySelectorAll("#news-list tr"));
     var olderNews = newsPanel.querySelector(".older-news");
     var hideNews = newsPanel.querySelector(".hide-news");
-    var visibleNews = 5;
+    var visibleNews = initialListSize;
+    function showNews() {
+      newsRows.forEach(function (row, index) {
+        row.classList.toggle("news-hidden", index >= visibleNews);
+      });
+      if (olderNews) olderNews.hidden = visibleNews >= newsRows.length;
+      if (hideNews) hideNews.hidden = visibleNews <= initialListSize;
+    }
+    showNews();
     if (olderNews && hideNews) {
       olderNews.addEventListener("click", function () {
-        var nextLimit = Math.min(visibleNews + 15, newsRows.length);
-        for (var index = visibleNews; index < nextLimit; index += 1) newsRows[index].classList.remove("news-hidden");
-        visibleNews = nextLimit;
-        hideNews.hidden = false;
-        olderNews.hidden = visibleNews >= newsRows.length;
+        visibleNews = Math.min(visibleNews + 15, newsRows.length);
+        showNews();
       });
       hideNews.addEventListener("click", function () {
-        visibleNews = 5;
-        newsRows.forEach(function (row, index) { row.classList.toggle("news-hidden", index >= visibleNews); });
-        olderNews.hidden = false;
-        hideNews.hidden = true;
+        visibleNews = initialListSize;
+        showNews();
         var heading = newsPanel.closest(".post").querySelector("h3");
         if (heading) heading.scrollIntoView({ behavior: "smooth", block: "start" });
       });
     }
   }
-
-  ["Preprints", "Books", "Proceedings", "Journals", "Conferences", "Patents", "Reports"].forEach(function (sectionId) {
-    var heading = document.getElementById(sectionId);
-    var content = heading && heading.parentElement && heading.parentElement.nextElementSibling;
-    if (!content) return;
-    var entries = Array.prototype.slice.call(content.querySelectorAll(":scope > ol > li, :scope > ul > li"));
-    var more = content.querySelector(".more-publications");
-    var hide = content.querySelector(".hide-publications");
-    if (!more || !hide) return;
-    more.addEventListener("click", function () {
-      entries.forEach(function (entry) { entry.classList.remove("publication-collapsed"); });
-      more.hidden = true;
-      hide.hidden = false;
-    });
-    hide.addEventListener("click", function () {
-      entries.forEach(function (entry, index) { entry.classList.toggle("publication-collapsed", index >= 5); });
-      more.hidden = false;
-      hide.hidden = true;
-      heading.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-  });
 
   var publicationTools = document.querySelector(".publication-tools");
   if (publicationTools) {
